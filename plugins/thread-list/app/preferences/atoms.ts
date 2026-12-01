@@ -1,27 +1,53 @@
-import { atom } from "jotai";
+import { atom, type SetStateAction, type WritableAtom } from "jotai";
 import { createRevealableCollapsedAtoms } from "./revealable-collapsed-atom.js";
 import { createSyncedPreferenceAtom } from "./synced-preference-atom.js";
+
+export const sidebarFilterQueryAtom = atom("");
+export const sidebarFilterActiveAtom = atom(
+  (get) => get(sidebarFilterQueryAtom).trim().length > 0,
+);
+
+function whileFiltering<Value, Args extends unknown[]>(
+  inner: WritableAtom<Value, Args, void>,
+  filteredValue: Value,
+): WritableAtom<Value, Args, void> {
+  return atom(
+    (get) => (get(sidebarFilterActiveAtom) ? filteredValue : get(inner)),
+    (get, set, ...args: Args) => set(inner, ...args),
+  );
+}
 
 const collapsedProjects = createRevealableCollapsedAtoms(
   createSyncedPreferenceAtom("collapsedProjects"),
 );
-export const collapsedProjectIdsAtom = collapsedProjects.collapsed;
+export const collapsedProjectIdsAtom = whileFiltering(
+  collapsedProjects.collapsed,
+  [],
+);
 export const revealProjectIdsAtom = collapsedProjects.reveal;
 const collapsedThreads = createRevealableCollapsedAtoms(
   createSyncedPreferenceAtom("collapsedThreads"),
 );
-export const collapsedThreadIdsAtom = collapsedThreads.collapsed;
+export const collapsedThreadIdsAtom = whileFiltering(
+  collapsedThreads.collapsed,
+  [],
+);
 export const revealThreadIdsAtom = collapsedThreads.reveal;
 const collapsedEnvironments = createRevealableCollapsedAtoms(
   createSyncedPreferenceAtom("collapsedEnvironments"),
 );
-export const collapsedEnvironmentIdsAtom = collapsedEnvironments.collapsed;
+export const collapsedEnvironmentIdsAtom = whileFiltering(
+  collapsedEnvironments.collapsed,
+  [],
+);
 export const revealEnvironmentIdsAtom = collapsedEnvironments.reveal;
 const collapsedSidebarSections = createRevealableCollapsedAtoms(
   createSyncedPreferenceAtom("collapsedSections"),
 );
-export const collapsedSidebarSectionIdsAtom =
-  collapsedSidebarSections.collapsed;
+export const collapsedSidebarSectionIdsAtom = whileFiltering(
+  collapsedSidebarSections.collapsed,
+  [],
+);
 export const revealSidebarSectionIdsAtom = collapsedSidebarSections.reveal;
 export const sidebarSectionOrderAtom =
   createSyncedPreferenceAtom("sectionOrder");
@@ -30,8 +56,10 @@ export const sidebarManualSectionOrderAtom =
 export const sidebarMachineSectionOrderAtom = createSyncedPreferenceAtom(
   "machineSectionOrder",
 );
-export const sidebarHiddenGroupsAtom =
-  createSyncedPreferenceAtom("hiddenGroups");
+export const sidebarHiddenGroupsAtom = whileFiltering(
+  createSyncedPreferenceAtom("hiddenGroups"),
+  [],
+);
 export const threadRowActionsAtom = createSyncedPreferenceAtom("rowActions");
 export const sidebarOrganizationModeAtom =
   createSyncedPreferenceAtom("organizationMode");
@@ -53,13 +81,18 @@ export const sidebarSortDirectionAtom =
 const collapsedThreadSections = createRevealableCollapsedAtoms(
   createSyncedPreferenceAtom("collapsedThreadSections"),
 );
-export const sidebarCollapsedThreadSectionsAtom =
-  collapsedThreadSections.collapsed;
+export const sidebarCollapsedThreadSectionsAtom = whileFiltering(
+  collapsedThreadSections.collapsed,
+  [],
+);
 export const revealThreadSectionKeysAtom = collapsedThreadSections.reveal;
 const collapsedMachines = createRevealableCollapsedAtoms(
   createSyncedPreferenceAtom("collapsedMachines"),
 );
-export const sidebarCollapsedMachinesAtom = collapsedMachines.collapsed;
+export const sidebarCollapsedMachinesAtom = whileFiltering(
+  collapsedMachines.collapsed,
+  [],
+);
 export const revealMachineKeysAtom = collapsedMachines.reveal;
 
 export const sidebarThreadLifecyclesAtom =
@@ -68,5 +101,7 @@ export const sidebarShowProviderIconsAtom =
   createSyncedPreferenceAtom("showProviderIcons");
 export const sidebarShowRowMetadataAtom =
   createSyncedPreferenceAtom("showRowMetadata");
-export const sidebarShowEmptyProjectsAtom =
-  createSyncedPreferenceAtom("showEmptyProjects");
+export const sidebarShowEmptyProjectsAtom = whileFiltering(
+  createSyncedPreferenceAtom("showEmptyProjects"),
+  false,
+);
