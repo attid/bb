@@ -323,7 +323,10 @@ the sidebar update button includes provider CLI updates
 (`sidebar.updates.providerCli`), and which updates its card's Skip button hid
 (`sidebar.updates.skipped`). The button stays hidden until an update outside
 that list arrives; `bb settings ui reset sidebar.updates.skipped` shows it
-again.
+again. The same registry remembers the folder browsed last in the project
+path dialog per machine (`projectPathDialog.lastDirectory`), so a new project
+opens there instead of the home directory; `bb settings ui reset
+projectPathDialog.lastDirectory` opens in the home directory again.
 
 bb settings ui list [--json]
 bb settings ui get <key> [--json]

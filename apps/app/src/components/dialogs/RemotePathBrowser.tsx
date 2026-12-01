@@ -1,8 +1,10 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -32,6 +34,7 @@ import { sdk } from "@/lib/sdk";
 import { getMutationErrorMessage } from "@/lib/mutation-errors";
 import { cn } from "@bb/shared-ui/lib/utils";
 import { isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
+import { isEditableKeyboardTarget } from "@/lib/app-keybindings";
 
 interface Crumb {
   label: string;
@@ -60,6 +63,27 @@ export function getFolderNameValidationMessage(name: string): string | null {
   return null;
 }
 
+export function filterDirectoryEntries(
+  entries: HostDirectoryListing["entries"],
+  query: string,
+): HostDirectoryListing["entries"] {
+  const needle = query.trim().toLowerCase();
+  if (needle.length === 0) return entries;
+  return entries.filter((entry) => entry.name.toLowerCase().includes(needle));
+}
+
+function isTypeToFilterKey(event: KeyboardEvent<HTMLElement>): boolean {
+  return (
+    event.key.length === 1 &&
+    event.key !== " " &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    isNonImeKey(event, event.key) &&
+    !isEditableKeyboardTarget(event.target)
+  );
+}
+
 const DIRECTORY_ENTRY_ROW_HEIGHT_PX = 28;
 const DIRECTORY_ENTRY_OVERSCAN_ROWS = 10;
 
@@ -69,6 +93,7 @@ const NO_ROOTS: HostDirectoryListing["roots"] = [];
 interface RemotePathBrowserProps {
   hostId: string;
   initialPath?: string | null;
+  initialPathMayBeStale?: boolean;
   allowCreateFolder: boolean;
   onDirectoryChange: (directory: string | null) => void;
   disabled?: boolean;
@@ -77,11 +102,13 @@ interface RemotePathBrowserProps {
 export function RemotePathBrowser({
   hostId,
   initialPath = null,
+  initialPathMayBeStale = false,
   allowCreateFolder,
   onDirectoryChange,
   disabled = false,
 }: RemotePathBrowserProps) {
   const [currentPath, setCurrentPath] = useState<string | null>(initialPath);
+  const hasNavigated = useRef(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState("");
   const editInputRef = useRef<HTMLInputElement>(null);
@@ -89,6 +116,8 @@ export function RemotePathBrowser({
   const [newFolderName, setNewFolderName] = useState("");
   const [newFolderError, setNewFolderError] = useState<string | null>(null);
   const newFolderInputRef = useRef<HTMLInputElement>(null);
+  const [filterQuery, setFilterQuery] = useState("");
+  const filterInputRef = useRef<HTMLInputElement>(null);
   const isPointerCoarse = usePointerCoarse();
   const queryClient = useQueryClient();
   const { data, isError, error, isPlaceholderData } = useHostDirectory(
@@ -101,6 +130,10 @@ export function RemotePathBrowser({
 
   const entries = data?.entries ?? NO_ENTRIES;
   const roots = data?.roots ?? NO_ROOTS;
+  const visibleEntries = useMemo(
+    () => filterDirectoryEntries(entries, filterQuery),
+    [entries, filterQuery],
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
   const getScrollElement = useCallback(() => scrollRef.current, []);
   const estimateEntrySize = useCallback(
@@ -108,8 +141,8 @@ export function RemotePathBrowser({
     [],
   );
   const getEntryKey = useCallback(
-    (index: number) => entries[index]?.path ?? index,
-    [entries],
+    (index: number) => visibleEntries[index]?.path ?? index,
+    [visibleEntries],
   );
   const {
     virtualItems: entryVirtualItems,
@@ -117,7 +150,7 @@ export function RemotePathBrowser({
     measureElement: measureEntryElement,
     scrollToOffset: scrollEntriesToOffset,
   } = useCompilerSafeVirtualizer({
-    count: entries.length,
+    count: visibleEntries.length,
     getScrollElement,
     estimateSize: estimateEntrySize,
     getItemKey: getEntryKey,
@@ -130,10 +163,24 @@ export function RemotePathBrowser({
   };
 
   const navigateTo = (path: string) => {
+    hasNavigated.current = true;
     cancelCreatingFolder();
+    setFilterQuery("");
     scrollEntriesToOffset(0);
     setCurrentPath(path);
   };
+
+  useEffect(() => {
+    if (
+      initialPathMayBeStale &&
+      isError &&
+      !hasNavigated.current &&
+      currentPath !== null
+    ) {
+      hasNavigated.current = true;
+      setCurrentPath(null);
+    }
+  }, [initialPathMayBeStale, isError, currentPath]);
 
   const startCreatingFolder = () => {
     if (
@@ -254,11 +301,18 @@ export function RemotePathBrowser({
     );
   } else if (entries.length === 0) {
     body = <EmptyState message="This folder is empty." className="px-2 py-3" />;
+  } else if (visibleEntries.length === 0) {
+    body = (
+      <EmptyState
+        message={`Nothing in this folder matches “${filterQuery.trim()}”.`}
+        className="px-2 py-3"
+      />
+    );
   } else {
     body = (
       <ul className="relative" style={{ height: entriesTotalSize }}>
         {entryVirtualItems.map((virtualItem) => {
-          const entry = entries[virtualItem.index];
+          const entry = visibleEntries[virtualItem.index];
           if (!entry) return null;
           if (entry.kind === "file") {
             return (
@@ -309,8 +363,19 @@ export function RemotePathBrowser({
     );
   }
 
+  const showFilter = data !== undefined && !isError && entries.length > 0;
+  const trimmedFilter = filterQuery.trim();
+
   return (
-    <div className="flex flex-col rounded-md border">
+    <div
+      className="flex flex-col rounded-md border"
+      onKeyDown={(event) => {
+        if (!showFilter || !isTypeToFilterKey(event)) return;
+        event.preventDefault();
+        setFilterQuery((current) => current + event.key);
+        filterInputRef.current?.focus();
+      }}
+    >
       <div className="flex items-center gap-1 border-b px-1.5 py-1">
         {isEditing ? (
           <>
@@ -448,6 +513,48 @@ export function RemotePathBrowser({
           </>
         )}
       </div>
+
+      {showFilter ? (
+        <div className="flex items-center gap-1 border-b px-1.5 py-1">
+          <Icon
+            name="Search"
+            className="ml-1 size-4 shrink-0 text-muted-foreground"
+          />
+          <Input
+            ref={filterInputRef}
+            aria-label="Filter folders"
+            className="h-7 flex-1 text-xs"
+            value={filterQuery}
+            disabled={disabled}
+            placeholder="Filter folders"
+            onChange={(event) => setFilterQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (isNonImeKey(event, "Escape")) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (filterQuery.length > 0) {
+                  setFilterQuery("");
+                } else {
+                  filterInputRef.current?.blur();
+                }
+              }
+            }}
+          />
+          {trimmedFilter.length > 0 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-7 shrink-0"
+              aria-label="Clear folder filter"
+              disabled={disabled}
+              onClick={() => setFilterQuery("")}
+            >
+              <Icon name="X" />
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div
         ref={scrollRef}

@@ -1041,6 +1041,7 @@ list|get|set|reset` or `sdk.system.uiPreferences` (see
 | `threadContextCard.pinned`            | `true` (default) keeps a thread pane's thread context card open beside the transcript when the pane is wide enough; `false` opens it only from the header                                                     |
 | `threadContextCard.collapsedSections` | Folded thread context card sections (`<pluginId>/<sectionId>`, or `bb--core/<sectionId>` for bb's own); sections start open and the list is shared by every thread                                            |
 | `infoPanel.collapsedSections`         | Collapsed thread Info panel sections as `<pluginId>/<sectionId>`, such as `bb--core/forks` or `bb--git/commits`; legacy bare ids still resolve                                                                |
+| `projectPathDialog.lastDirectory`     | Last folder browsed in the project path dialog per machine, as `{"host_id":"/home/me/Projects"}`; a new project opens there instead of home, `{}` (default) opens in home                                     |
 
 A legacy `__builtin__` thread list selection resolves to the bundled plugin.
 

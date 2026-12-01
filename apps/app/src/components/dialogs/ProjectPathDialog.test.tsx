@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { makeHost as host } from "@bb/test-helpers/domain-fixtures";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectPathDialog } from "./ProjectPathDialog";
@@ -8,16 +14,19 @@ import { ProjectPathDialog } from "./ProjectPathDialog";
 vi.mock("@/components/dialogs/RemotePathBrowser", () => ({
   RemotePathBrowser: ({
     hostId,
+    initialPath,
     allowCreateFolder,
     onDirectoryChange,
   }: {
     hostId: string;
+    initialPath: string | null;
     allowCreateFolder: boolean;
     onDirectoryChange: (directory: string) => void;
   }) => (
     <button
       type="button"
       data-allow-create-folder={String(allowCreateFolder)}
+      data-initial-path={initialPath ?? ""}
       onClick={() =>
         onDirectoryChange(
           hostId === "host_kunst"
@@ -172,5 +181,68 @@ describe("ProjectPathDialog machine selection", () => {
         .hasAttribute("disabled"),
     ).toBe(true);
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProjectPathDialog last directory", () => {
+  const onOpenChange = vi.fn();
+
+  function renderCreateDialog() {
+    return render(
+      <ProjectPathDialog
+        target={{ kind: "create" }}
+        platform="linux"
+        hostId={atum.id}
+        hostName={atum.name}
+        hosts={[atum, kunst]}
+        onOpenChange={onOpenChange}
+        onSubmit={vi.fn()}
+      />,
+    );
+  }
+
+  function chooseMachine(name: RegExp) {
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Machine" }), {
+      button: 0,
+    });
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+  }
+
+  function browserInitialPath(hostId: string) {
+    return screen
+      .getByRole("button", {
+        name: `Choose folder on ${hostId}`,
+      })
+      .getAttribute("data-initial-path");
+  }
+
+  it("opens a new project in the folder browsed last on each machine", async () => {
+    const first = renderCreateDialog();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Choose folder on host_atum" }),
+    );
+    chooseMachine(/Kunst/u);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Choose folder on host_kunst",
+      }),
+    );
+    first.unmount();
+
+    renderCreateDialog();
+    await screen.findByRole("button", { name: "Choose folder on host_atum" });
+    expect(browserInitialPath("host_atum")).toBe("/home/deploy/repos/givecare");
+    chooseMachine(/Kunst/u);
+    await waitFor(() =>
+      expect(browserInitialPath("host_kunst")).toBe(
+        "/Users/amadad/projects/reachy_mini",
+      ),
+    );
+    chooseMachine(/atum/u);
+    await waitFor(() =>
+      expect(browserInitialPath("host_atum")).toBe(
+        "/home/deploy/repos/givecare",
+      ),
+    );
   });
 });

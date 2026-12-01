@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useCallback, useId, useState, type FormEvent } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +29,10 @@ import { MachineStatusDot } from "@/components/machines/MachineStatusDot";
 import { usePointerCoarse } from "@bb/shared-ui/hooks/use-pointer-coarse";
 import { selectHosts } from "@/hooks/queries/host-queries";
 import { projectPathDialogTargetHostId } from "./project-path-dialog-target";
+import {
+  useRememberProjectDirectory,
+  useRememberedProjectDirectory,
+} from "./project-path-dialog-last-directory";
 
 export type ProjectPathDialogTarget =
   | {
@@ -237,6 +241,18 @@ export function ProjectPathDialogContent({
   const [validationMessage, setValidationMessage] = useState<string | null>(
     null,
   );
+  const rememberedDirectory = useRememberedProjectDirectory(selectedHostId);
+  const rememberDirectory = useRememberProjectDirectory();
+  const handleBrowserDirectoryChange = useCallback(
+    (directory: string | null) => {
+      setBrowserDirectory(directory);
+      if (directory !== null && selectedHostId !== null) {
+        rememberDirectory(selectedHostId, directory);
+      }
+    },
+    [rememberDirectory, selectedHostId],
+  );
+  const browserInitialPath = targetCurrentPath ?? rememberedDirectory;
   const copy = getPlatformCopy(platform, selectedHostName);
   const placeholder = targetCurrentPath || copy.placeholder;
 
@@ -259,9 +275,7 @@ export function ProjectPathDialogContent({
 
     if (!selectedPath) {
       setValidationMessage(
-        isFolderTarget
-          ? "Choose a folder."
-          : "Choose a project folder.",
+        isFolderTarget ? "Choose a folder." : "Choose a project folder.",
       );
       return;
     }
@@ -370,9 +384,12 @@ export function ProjectPathDialogContent({
           <LazyRemotePathBrowser
             key={selectedHostId}
             hostId={selectedHostId}
-            initialPath={targetCurrentPath}
+            initialPath={browserInitialPath}
+            initialPathMayBeStale={
+              targetCurrentPath === null && rememberedDirectory !== null
+            }
             allowCreateFolder={target.kind === "create"}
-            onDirectoryChange={setBrowserDirectory}
+            onDirectoryChange={handleBrowserDirectoryChange}
             disabled={pending || !selectedHostConnected}
           />
         ) : noMachineAvailable ? (

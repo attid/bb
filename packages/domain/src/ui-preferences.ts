@@ -38,7 +38,7 @@ const uiPreferenceStringListSchema = z
   .array(uiPreferenceStringSchema)
   .max(UI_PREFERENCE_LIST_MAX_LENGTH);
 const UI_PREFERENCE_MAP_MAX_ENTRIES = 1_000;
-const pickMapSchema = z
+const stringMapSchema = z
   .record(uiPreferenceStringSchema, uiPreferenceStringSchema)
   .refine(
     (value) => Object.keys(value).length <= UI_PREFERENCE_MAP_MAX_ENTRIES,
@@ -79,6 +79,7 @@ export const UI_PREFERENCE_KEYS = [
   "infoPanel.collapsedSections",
   "threadContextCard.pinned",
   "threadContextCard.collapsedSections",
+  "projectPathDialog.lastDirectory",
 ] as const;
 export type UiPreferenceKey = (typeof UI_PREFERENCE_KEYS)[number];
 const uiPreferenceKeySchema = z.enum(UI_PREFERENCE_KEYS);
@@ -214,17 +215,17 @@ export const uiPreferenceDefinitions = {
     `Plugin that draws the thread outline at the top of the rail beside a thread's conversation: a plugin key, __builtin__ for bb's own outline, or __automatic__ for the first thread outline from a plugin you installed (by plugin id), then bb's own (bundled or from bb's official marketplace), then bb's built-in one. ${EXCLUSIVE_PICK_RULE}`,
   ),
   "fileOpener.byExtension": defineUiPreference(
-    pickMapSchema,
+    stringMapSchema,
     {},
     `File opener per extension, as JSON such as {"md":"simple-notes/docs"}: a plugin key or __builtin__ for bb's preview. An extension that is not listed uses Automatic: the first opener from a plugin you installed (by plugin id), then bb's own (bundled or from bb's official marketplace), then bb's preview. ${EXCLUSIVE_PICK_RULE}`,
   ),
   "codeFence.byLanguage": defineUiPreference(
-    pickMapSchema,
+    stringMapSchema,
     {},
     `Code fence renderer per language, as JSON such as {"bash":"bang-shell/run-code-block"}: a plugin key or __builtin__ for bb's code block. A language that is not listed uses Automatic: the first renderer from a plugin you installed (by plugin id), then bb's own (bundled or from bb's official marketplace), then bb's code block. ${EXCLUSIVE_PICK_RULE}`,
   ),
   "messageDirective.byName": defineUiPreference(
-    pickMapSchema,
+    stringMapSchema,
     {},
     `Message directive renderer per directive name, as JSON such as {"task":"tasks/task"}. A directive that one plugin claims needs no entry. A directive that several plugins claim has no automatic winner: it shows a plugin picker in the message, with its text, until it is listed here. ${EXCLUSIVE_PICK_RULE}`,
   ),
@@ -244,6 +245,11 @@ export const uiPreferenceDefinitions = {
     ]),
     [],
     "Thread Info panel sections that are collapsed, as <pluginId>/<sectionId>: bb--core/childThreads, bb--core/forks and bb--core/threadStorage for bb's own, bb--git/commits and bb--git/uncommitted-changes for the Git plugin's. Legacy bare ids (childThreads, forks, threadStorage, commits, uncommittedChanges) resolve to those keys.",
+  ),
+  "projectPathDialog.lastDirectory": defineUiPreference(
+    stringMapSchema,
+    {},
+    'Last folder browsed in the project path dialog per machine, as JSON such as {"host_id":"/home/user/Projects"}. A new project opens there instead of the machine\'s home directory; {} always opens in the home directory.',
   ),
 } as const satisfies Record<UiPreferenceKey, UiPreferenceDefinition>;
 
