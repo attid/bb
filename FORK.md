@@ -22,10 +22,13 @@ cp apps/desktop/release/bb-<version>-x86_64.AppImage ~/bin/bb-attid-<version>-x8
 for s in 512 256 128 64 48 32; do convert apps/desktop/assets/icon.png -resize ${s}x${s} ~/.local/share/icons/hicolor/${s}x${s}/apps/bb.png; done
 ```
 
-The menu entry `~/.local/share/applications/bb.desktop` runs `~/bin/bb-desktop`, a
-launcher that picks the newest `bb-attid-*` AppImage in `~/bin` (the newest
-official one only when no fork build is installed), so a rebuild needs just the
-copy above; the icon copy is only needed when the icon changed.
+The menu entry `~/.local/share/applications/bb-desktop.desktop` runs
+`~/bin/bb-desktop`, a launcher that picks the newest `bb-attid-*` AppImage in
+`~/bin` (the newest official one only when no fork build is installed), so a
+rebuild needs just the copy above; the icon copy is only needed when the icon
+changed. Under Wayland the window reports the launcher's name as its app id
+(`bb-desktop`), so the entry's `StartupWMClass` is that, not `bb`; COSMIC's dock
+matches windows to entries by app id alone.
 
 Quit the installed bb first: both share the single-instance lock, ports, and
 `~/.bb`. A build newer than the installed release migrates `~/.bb/bb.db`
