@@ -52,6 +52,7 @@ import {
   type ActiveTrigger,
   type TypeaheadTrigger,
 } from "./mentions/find-active-trigger";
+import { imageAttachmentMentionNodes } from "./attachments";
 import {
   attachmentMentionGroup,
   typeaheadSuggestionKey,
@@ -1475,6 +1476,15 @@ export function PromptBoxInternal({
       ).then((added) => {
         entry.attachments = added;
         if (!entry.present) removeHistoryAttachments(entry, added);
+        const editor = editorRef.current;
+        if (editor === null || editor.isDestroyed) return;
+        const nodes = imageAttachmentMentionNodes(added);
+        if (nodes.length === 0) return;
+        editor
+          .chain()
+          .insertContentAt(editor.state.selection.to, nodes)
+          .setMeta("uiEvent", "attach")
+          .run();
       });
     },
     [removeHistoryAttachments],

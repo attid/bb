@@ -7,6 +7,32 @@ export function isImageAttachment(attachment: ComposerAttachment): boolean {
   );
 }
 
+export interface AttachmentMentionNode {
+  type: "mention";
+  attrs: {
+    mention: { kind: "attachment"; path: string; label: string };
+    serializedText: string;
+  };
+}
+
+export function imageAttachmentMentionNodes(
+  attachments: readonly ComposerAttachment[],
+): AttachmentMentionNode[] {
+  return attachments.flatMap((attachment) => {
+    if (!isImageAttachment(attachment)) return [];
+    const label = attachment.name.trim() || attachment.path;
+    return [
+      {
+        type: "mention",
+        attrs: {
+          mention: { kind: "attachment", path: attachment.path, label },
+          serializedText: `@${label}`,
+        },
+      },
+    ];
+  });
+}
+
 export function isVideoAttachment({
   path,
   mimeType,
