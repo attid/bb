@@ -153,19 +153,26 @@ export function ModelReasoningMenu({
             !isCompactViewport && "max-h-64",
           )}
         >
-          {isShowingModelError ? null : (
-            <MenuSectionLabel>Model</MenuSectionLabel>
-          )}
           {modelIsLoading ? (
-            <PickerLoadingRows
-              label="Loading models"
-              rowDataAttribute="data-model-loading-row"
-            />
+            <>
+              <MenuSectionLabel>Model</MenuSectionLabel>
+              <PickerLoadingRows
+                label="Loading models"
+                rowDataAttribute="data-model-loading-row"
+              />
+            </>
           ) : hasModelOptions ? (
             <>
               {navRows.map((row, index) => {
                 const active = highlightedIndex === index;
                 const domId = optionId(index);
+                if (row.kind === "label") {
+                  return (
+                    <MenuSectionLabel key={row.label}>
+                      {row.label}
+                    </MenuSectionLabel>
+                  );
+                }
                 if (row.kind === "more-submenu") {
                   return (
                     <MoreModelsSubmenu

@@ -1042,6 +1042,7 @@ list|get|set|reset` or `sdk.system.uiPreferences` (see
 | `threadContextCard.collapsedSections` | Folded thread context card sections (`<pluginId>/<sectionId>`, or `bb--core/<sectionId>` for bb's own); sections start open and the list is shared by every thread                                            |
 | `infoPanel.collapsedSections`         | Collapsed thread Info panel sections as `<pluginId>/<sectionId>`, such as `bb--core/forks` or `bb--git/commits`; legacy bare ids still resolve                                                                |
 | `projectPathDialog.lastDirectory`     | Last folder browsed in the project path dialog per machine, as `{"host_id":"/home/me/Projects"}`; a new project opens there instead of home, `{}` (default) opens in home                                     |
+| `modelPicker.recentModels`            | Models picked last in the model picker per provider, most recent first, as `{"pi":["kimi-coding/k3"]}`; a long catalog lists them under Recent before the rest, at most 5 per provider                        |
 
 A legacy `__builtin__` thread list selection resolves to the bundled plugin.
 

@@ -38,8 +38,12 @@ import {
 import {
   buildModelNavRows,
   ModelReasoningPicker,
+  nextModelNavRowIndex,
+  splitRecentModelOptions,
+  type ModelNavRow,
   type ModelReasoningPickerHandoff,
 } from "./ModelReasoningPicker";
+import { resetRecentModelsForTest } from "./recent-models";
 import { ModelReasoningMenu } from "./ModelReasoningMenuSplit";
 import type { PickerOption } from "@bb/shared-ui/option-picker";
 import type { ProviderPickerOption } from "./model-brand-prefix";
@@ -1896,5 +1900,222 @@ describe("ModelReasoningPicker service tiers", () => {
       await screen.findByRole("switch", { name: "Turbo mode" }),
     ).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "Speed" })).toBeNull();
+  });
+});
+
+describe("recent models", () => {
+  const openPicker = () =>
+    fireEvent.click(
+      screen.getByRole("button", { name: "Provider, model and reasoning" }),
+    );
+  const optionLabels = () =>
+    screen.getAllByRole("option").map((option) => option.textContent?.trim());
+
+  afterEach(() => {
+    resetRecentModelsForTest();
+  });
+
+  it("lists picked models under Recent before the rest of a long catalog", async () => {
+    const { onModelChange } = renderPicker({ modelOptions: manyCodexModels });
+    openPicker();
+    expect(screen.queryByText("Recent")).toBeNull();
+
+    fireEvent.click(await screen.findByRole("option", { name: "o3" }));
+    expect(onModelChange).toHaveBeenCalledExactlyOnceWith("o3");
+
+    expect(await screen.findByText("Recent")).toBeTruthy();
+    expect(screen.getAllByText("Model")).toHaveLength(1);
+    expect(optionLabels()).toEqual([
+      "o3",
+      "5.5",
+      "5.2",
+      "4.1",
+      "o4-mini",
+      "Sonnet",
+    ]);
+
+    fireEvent.click(screen.getByRole("option", { name: "o4-mini" }));
+    expect(onModelChange).toHaveBeenLastCalledWith("o4-mini");
+    expect(optionLabels()).toEqual([
+      "o4-mini",
+      "o3",
+      "5.5",
+      "5.2",
+      "4.1",
+      "Sonnet",
+    ]);
+  });
+
+  it("keeps a short catalog in a single list", async () => {
+    const { onModelChange } = renderPicker({
+      modelOptions: manyCodexModels.slice(0, 3),
+    });
+    openPicker();
+    fireEvent.click(await screen.findByRole("button", { name: "4.1" }));
+    expect(onModelChange).toHaveBeenCalledExactlyOnceWith("gpt-4.1");
+    expect(screen.queryByText("Recent")).toBeNull();
+    const rows = ["5.5", "5.2", "4.1"].map((name) =>
+      screen.getByRole("button", { name }),
+    );
+    expect(
+      rows[0].compareDocumentPosition(rows[1]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      rows[1].compareDocumentPosition(rows[2]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText("Model")).toBeTruthy();
+  });
+
+  it("hides Recent while searching", async () => {
+    renderPicker({ modelOptions: manyCodexModels });
+    openPicker();
+    fireEvent.click(await screen.findByRole("option", { name: "o3" }));
+    await screen.findByText("Recent");
+
+    fireEvent.change(screen.getByPlaceholderText("Search models"), {
+      target: { value: "o" },
+    });
+    expect(screen.queryByText("Recent")).toBeNull();
+    expect(optionLabels()).toEqual(["o3", "o4-mini", "Sonnet"]);
+
+    fireEvent.change(screen.getByPlaceholderText("Search models"), {
+      target: { value: "" },
+    });
+    expect(await screen.findByText("Recent")).toBeTruthy();
+  });
+
+  it("keeps recents per provider", async () => {
+    renderPicker({
+      modelOptions: manyCodexModels,
+      alternateProviderModels: [
+        "opus-4-7",
+        "opus-4-5",
+        "sonnet-4-6",
+        "haiku-4-5",
+        "sonnet-4-4",
+        "haiku-4-4",
+      ].map((value) => availableModel({ value, label: value })),
+    });
+    openPicker();
+    fireEvent.click(await screen.findByRole("option", { name: "o3" }));
+    await screen.findByText("Recent");
+
+    fireEvent.click(screen.getByTitle("Claude Code"));
+    await screen.findByRole("option", { name: "opus-4-7" });
+    expect(screen.queryByText("Recent")).toBeNull();
+
+    fireEvent.click(screen.getByTitle("Codex"));
+    expect(await screen.findByText("Recent")).toBeTruthy();
+  });
+
+  it("moves a model from More models into Recent", async () => {
+    renderPicker({
+      modelOptions: manyCodexModels.slice(0, 5),
+      moreModelOptions: [{ value: "legacy", label: "Legacy" }],
+    });
+    openPicker();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByPlaceholderText("Search models"),
+      );
+    });
+    fireEvent.pointerEnter(
+      await screen.findByRole("button", { name: "More models" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Legacy" }));
+
+    expect(await screen.findByText("Recent")).toBeTruthy();
+    expect(optionLabels()).toEqual([
+      "Legacy",
+      "5.5",
+      "5.2",
+      "4.1",
+      "o3",
+      "o4-mini",
+    ]);
+    expect(screen.queryByRole("button", { name: "More models" })).toBeNull();
+  });
+});
+
+describe("splitRecentModelOptions", () => {
+  const options = [
+    { value: "a", label: "A" },
+    { value: "b", label: "B" },
+    { value: "c", label: "C" },
+  ];
+  const more = [{ value: "d", label: "D" }];
+
+  it("leaves the catalog alone when disabled or empty", () => {
+    expect(
+      splitRecentModelOptions({
+        recentModels: ["b"],
+        modelOptions: options,
+        moreModelOptions: more,
+        enabled: false,
+      }),
+    ).toEqual({
+      recentOptions: [],
+      remainingModelOptions: options,
+      remainingMoreModelOptions: more,
+    });
+    expect(
+      splitRecentModelOptions({
+        recentModels: [],
+        modelOptions: options,
+        moreModelOptions: more,
+        enabled: true,
+      }).recentOptions,
+    ).toEqual([]);
+  });
+
+  it("pulls known models to the front in recency order and drops unknown ones", () => {
+    expect(
+      splitRecentModelOptions({
+        recentModels: ["d", "missing", "b"],
+        modelOptions: options,
+        moreModelOptions: more,
+        enabled: true,
+      }),
+    ).toEqual({
+      recentOptions: [
+        { value: "d", label: "D" },
+        { value: "b", label: "B" },
+      ],
+      remainingModelOptions: [
+        { value: "a", label: "A" },
+        { value: "c", label: "C" },
+      ],
+      remainingMoreModelOptions: [],
+    });
+  });
+});
+
+describe("nextModelNavRowIndex", () => {
+  const rows: ModelNavRow[] = [
+    { kind: "label", label: "Recent" },
+    { kind: "model", option: { value: "a", label: "A" } },
+    { kind: "label", label: "Model" },
+    { kind: "model", option: { value: "b", label: "B" } },
+    { kind: "more-toggle" },
+  ];
+
+  it("skips labels in both directions and wraps around", () => {
+    expect(nextModelNavRowIndex(rows, -1, 1)).toBe(1);
+    expect(nextModelNavRowIndex(rows, 1, 1)).toBe(3);
+    expect(nextModelNavRowIndex(rows, 3, 1)).toBe(4);
+    expect(nextModelNavRowIndex(rows, 4, 1)).toBe(1);
+    expect(nextModelNavRowIndex(rows, -1, -1)).toBe(4);
+    expect(nextModelNavRowIndex(rows, 1, -1)).toBe(4);
+    expect(nextModelNavRowIndex(rows, 4, -1)).toBe(3);
+    expect(nextModelNavRowIndex(rows, 3, -1)).toBe(1);
+  });
+
+  it("returns -1 when nothing can be highlighted", () => {
+    expect(
+      nextModelNavRowIndex([{ kind: "label", label: "Model" }], -1, 1),
+    ).toBe(-1);
+    expect(nextModelNavRowIndex([], 0, -1)).toBe(-1);
   });
 });

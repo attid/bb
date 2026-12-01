@@ -326,7 +326,11 @@ that list arrives; `bb settings ui reset sidebar.updates.skipped` shows it
 again. The same registry remembers the folder browsed last in the project
 path dialog per machine (`projectPathDialog.lastDirectory`), so a new project
 opens there instead of the home directory; `bb settings ui reset
-projectPathDialog.lastDirectory` opens in the home directory again.
+projectPathDialog.lastDirectory` opens in the home directory again. It also
+remembers the models picked last in the model picker per provider
+(`modelPicker.recentModels`, at most 5 each): when a provider lists more than
+a few models, the picker shows them under Recent before the rest. `bb settings
+ui reset modelPicker.recentModels` clears them.
 
 bb settings ui list [--json]
 bb settings ui get <key> [--json]

@@ -87,6 +87,7 @@ import type {
   SessionOptionMenuSection,
 } from "./SessionOptionsMenu";
 import { isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
+import { useRecentModels, useRecordRecentModel } from "./recent-models";
 
 const NO_AGENT_SECTIONS: readonly SessionOptionMenuSection[] = [];
 function ignoreAgentOptionChange(): void {}
@@ -139,8 +140,74 @@ export type MoreModelsOpenedBy = "hover" | "activation";
 
 export type ModelNavRow =
   | { kind: "model"; option: ModelPickerOption }
+  | { kind: "label"; label: string }
   | { kind: "more-toggle" }
   | { kind: "more-submenu" };
+
+export const RECENT_MODELS_LABEL = "Recent";
+export const MODEL_LIST_LABEL = "Model";
+
+export function isNavigableModelNavRow(row: ModelNavRow): boolean {
+  return row.kind !== "label";
+}
+
+export function nextModelNavRowIndex(
+  rows: readonly ModelNavRow[],
+  current: number,
+  direction: 1 | -1,
+): number {
+  if (!rows.some(isNavigableModelNavRow)) return -1;
+  const start =
+    current < 0 || current >= rows.length
+      ? direction === 1
+        ? -1
+        : rows.length
+      : current;
+  for (let step = 1; step <= rows.length; step++) {
+    const index = (start + direction * step + rows.length) % rows.length;
+    if (isNavigableModelNavRow(rows[index])) return index;
+  }
+  return -1;
+}
+
+export function splitRecentModelOptions({
+  recentModels,
+  modelOptions,
+  moreModelOptions,
+  enabled,
+}: {
+  recentModels: readonly string[];
+  modelOptions: readonly ModelPickerOption[];
+  moreModelOptions: readonly ModelPickerOption[];
+  enabled: boolean;
+}): {
+  recentOptions: ModelPickerOption[];
+  remainingModelOptions: ModelPickerOption[];
+  remainingMoreModelOptions: ModelPickerOption[];
+} {
+  const unchanged = {
+    recentOptions: [] as ModelPickerOption[],
+    remainingModelOptions: [...modelOptions],
+    remainingMoreModelOptions: [...moreModelOptions],
+  };
+  if (!enabled || recentModels.length === 0) return unchanged;
+  const catalog = [...modelOptions, ...moreModelOptions];
+  const recentOptions = recentModels.flatMap((model) => {
+    const option = catalog.find((candidate) => candidate.value === model);
+    return option ? [option] : [];
+  });
+  if (recentOptions.length === 0) return unchanged;
+  const recentValues = new Set(recentOptions.map((option) => option.value));
+  return {
+    recentOptions,
+    remainingModelOptions: modelOptions.filter(
+      (option) => !recentValues.has(option.value),
+    ),
+    remainingMoreModelOptions: moreModelOptions.filter(
+      (option) => !recentValues.has(option.value),
+    ),
+  };
+}
 
 export function buildModelNavRows({
   modelOptions,
@@ -485,23 +552,65 @@ export function ModelReasoningPicker({
     ? EMPTY_MODEL_OPTIONS
     : activeMoreModelOptions;
 
-  const navRows = useMemo(
-    () =>
-      buildModelNavRows({
-        modelOptions: filteredModelOptions,
-        moreModelOptions: filteredMoreModelOptions,
-        isCompactViewport,
-        isSearching,
-        showMoreModels,
-      }),
-    [
-      filteredModelOptions,
-      filteredMoreModelOptions,
+  const recentModels = useRecentModels(activeProviderId);
+  const recordRecentModel = useRecordRecentModel();
+  const showRecentModels =
+    !isSearching &&
+    activeModelOptions.length + activeMoreModelOptions.length >
+      MODEL_SEARCH_MIN_OPTIONS;
+  const { recentOptions, remainingModelOptions, remainingMoreModelOptions } =
+    useMemo(
+      () =>
+        splitRecentModelOptions({
+          recentModels,
+          modelOptions: filteredModelOptions,
+          moreModelOptions: filteredMoreModelOptions,
+          enabled: showRecentModels,
+        }),
+      [
+        filteredModelOptions,
+        filteredMoreModelOptions,
+        recentModels,
+        showRecentModels,
+      ],
+    );
+
+  const navRows = useMemo(() => {
+    const rows = buildModelNavRows({
+      modelOptions: remainingModelOptions,
+      moreModelOptions: remainingMoreModelOptions,
       isCompactViewport,
       isSearching,
       showMoreModels,
-    ],
-  );
+    });
+    const modelListLabel: ModelNavRow = {
+      kind: "label",
+      label: MODEL_LIST_LABEL,
+    };
+    if (!hasActiveModelOptions) return rows;
+    if (recentOptions.length === 0) return [modelListLabel, ...rows];
+    const recentLabel: ModelNavRow = {
+      kind: "label",
+      label: RECENT_MODELS_LABEL,
+    };
+    return [
+      recentLabel,
+      ...recentOptions.map((option): ModelNavRow => ({
+        kind: "model",
+        option,
+      })),
+      modelListLabel,
+      ...rows,
+    ];
+  }, [
+    remainingModelOptions,
+    remainingMoreModelOptions,
+    recentOptions,
+    isCompactViewport,
+    isSearching,
+    hasActiveModelOptions,
+    showMoreModels,
+  ]);
 
   const highlightedIndex =
     activeIndex >= 0 && activeIndex < navRows.length ? activeIndex : -1;
@@ -599,6 +708,7 @@ export function ModelReasoningPicker({
     (model: string) => {
       if (previewSelectionBlocked) return;
       if (handoff !== undefined && handoffMode) {
+        recordRecentModel(activeProviderId, model);
         handoff.onSelect({
           providerId: activeProviderId,
           model,
@@ -610,6 +720,7 @@ export function ModelReasoningPicker({
         setMoreModelsOpenedBy(null);
         return;
       }
+      recordRecentModel(activeProviderId, model);
       onModelChange(model);
       setMoreModelsOpenedBy(null);
       setPreviewProviderId(null);
@@ -624,6 +735,7 @@ export function ModelReasoningPicker({
       previewSelection,
       previewSelectionBlocked,
       reasoningValue,
+      recordRecentModel,
     ],
   );
 
@@ -690,6 +802,7 @@ export function ModelReasoningPicker({
         return;
       }
       if (isPreviewing && previewSelection?.selectedModel) {
+        recordRecentModel(activeProviderId, previewSelection.selectedModel);
         onModelChange(previewSelection.selectedModel);
       }
       onReasoningChange(level);
@@ -697,12 +810,14 @@ export function ModelReasoningPicker({
       setMoreModelsOpenedBy(null);
     },
     [
+      activeProviderId,
       handoffMode,
       isPreviewing,
       previewSelection,
       onModelChange,
       onReasoningChange,
       previewSelectionBlocked,
+      recordRecentModel,
     ],
   );
 
@@ -770,6 +885,7 @@ export function ModelReasoningPicker({
         if (handoffMode) {
           handleModelSelect(next);
         } else {
+          recordRecentModel(selectedProviderId, next);
           onModelChange(next);
           setPreviewProviderId(null);
         }
@@ -873,30 +989,20 @@ export function ModelReasoningPicker({
     KeyboardEventHandler<HTMLInputElement>
   >(
     (event) => {
-      const total = navRows.length;
-
       if (event.key === "ArrowDown") {
         event.preventDefault();
-        if (total === 0) return;
-        setActiveIndex((current) => {
-          const from = current >= total ? -1 : current;
-          return from >= total - 1 ? 0 : from + 1;
-        });
+        setActiveIndex((current) => nextModelNavRowIndex(navRows, current, 1));
         return;
       }
 
       if (event.key === "ArrowUp") {
         event.preventDefault();
-        if (total === 0) return;
-        setActiveIndex((current) => {
-          const from = current >= total ? -1 : current;
-          return from <= 0 ? total - 1 : from - 1;
-        });
+        setActiveIndex((current) => nextModelNavRowIndex(navRows, current, -1));
         return;
       }
 
       const row = highlightedIndex >= 0 ? navRows[highlightedIndex] : undefined;
-      if (!row) return;
+      if (!row || row.kind === "label") return;
 
       if (
         row.kind === "more-submenu" &&
