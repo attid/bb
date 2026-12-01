@@ -19,7 +19,13 @@ git checkout attid/main
 pnpm install --frozen-lockfile
 pnpm exec turbo run desktop:build:linux --filter=@bb/desktop
 cp apps/desktop/release/bb-<version>-x86_64.AppImage ~/bin/bb-attid-<version>-x86_64.AppImage
+cp apps/desktop/assets/icon.png ~/.local/share/icons/hicolor/1024x1024/apps/bb.png
 ```
+
+The menu entry `~/.local/share/applications/bb.desktop` runs `~/bin/bb-desktop`, a
+launcher that picks the newest `bb-attid-*` AppImage in `~/bin` (the newest
+official one only when no fork build is installed), so a rebuild needs just the
+copy above; the icon copy is only needed when the icon changed.
 
 Quit the installed bb first: both share the single-instance lock, ports, and
 `~/.bb`. A build newer than the installed release migrates `~/.bb/bb.db`
