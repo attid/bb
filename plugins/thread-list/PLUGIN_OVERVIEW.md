@@ -9,6 +9,7 @@ The sidebar thread list, as a plugin.
 - Agent provider icons before thread titles, controlled by Organize → Rows → Provider icons.
 - A metadata line under thread titles where plugins show details such as the pull request number, controlled by Organize → Rows → Metadata.
 - Unread threads listed above read ones, controlled by Organize → Groups → By read status.
+- A filter box above the list that narrows every group to matching threads, ignoring collapsed and hidden groups while it has text.
 
 ## How it works
 

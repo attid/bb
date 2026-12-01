@@ -96,9 +96,12 @@ import {
   sidebarSortDirectionAtom,
   sidebarCollapsedMachinesAtom,
   sidebarManualSectionOrderAtom,
+  sidebarFilterQueryAtom,
   sidebarOrganizationModeAtom,
   sidebarShowEmptyProjectsAtom,
 } from "../preferences/atoms.js";
+import { filterSidebarData } from "../model/sidebar-filter.js";
+import { SidebarFilterBar } from "./SidebarFilterBar.js";
 import type {
   ChronologicalSort as SidebarChronologicalSort,
   OrganizationMode as SidebarOrganizationMode,
@@ -1307,6 +1310,8 @@ function ProjectListComponent({
   const sdk = useSdk();
   const navigate = useBbNavigate();
   const { providers } = experimental_useProviders();
+  const sidebarData = useSidebarData();
+  const filterQuery = useAtomValue(sidebarFilterQueryAtom);
   const {
     status,
     sections,
@@ -1314,7 +1319,10 @@ function ProjectListComponent({
     personalProject,
     archived,
     projectNamesById,
-  } = useSidebarData();
+  } = useMemo(
+    () => filterSidebarData(sidebarData, filterQuery),
+    [sidebarData, filterQuery],
+  );
   const personalProjectId = personalProject?.id ?? null;
   const threads = useMemo<SidebarThread[]>(
     () => projects.flatMap((project) => project.threads),
@@ -1717,6 +1725,7 @@ function ProjectListComponent({
         isCreatingSection: isCreateThreadSectionPending,
       }}
     >
+      <SidebarFilterBar />
       <ProjectListShell>
         <SidebarDraftPresenceSync />
         <ActiveSidebarModeSections

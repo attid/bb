@@ -118,21 +118,26 @@ function props(): PluginThreadListProps {
 function renderList(
   preferences: Partial<PreferenceValues>,
   options: RenderSlotOptions = {},
+  listProps: Partial<PluginThreadListProps> = {},
 ) {
-  return renderSlot(registration, props(), {
-    sidebarThreads: {
-      projects: PROJECTS,
-      sections: SECTIONS,
-      threads: THREADS,
+  return renderSlot(
+    registration,
+    { ...props(), ...listProps },
+    {
+      sidebarThreads: {
+        projects: PROJECTS,
+        sections: SECTIONS,
+        threads: THREADS,
+      },
+      rpc: {
+        listPreferences: () => ({
+          preferences: { ...defaultPreferences(), ...preferences },
+        }),
+        setPreference: (input: unknown) => input,
+      },
+      ...options,
     },
-    rpc: {
-      listPreferences: () => ({
-        preferences: { ...defaultPreferences(), ...preferences },
-      }),
-      setPreference: (input: unknown) => input,
-    },
-    ...options,
-  });
+  );
 }
 
 function sectionHeaders(): string[] {
@@ -434,5 +439,73 @@ describe("thread-list plugin", () => {
     });
     link.click();
     await waitFor(() => expect(listProps.onNavigate).toHaveBeenCalledOnce());
+  });
+});
+
+describe("thread-list filter", () => {
+  it("narrows every group to matching threads and ignores collapsed groups", async () => {
+    setPreferencesMirrorStorageForTest(null);
+    renderList({
+      organizationMode: "project",
+      collapsedProjects: ["proj_app"],
+    });
+    await screen.findByText("Later thread");
+    expect(screen.queryByText("Parent thread")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Filter threads"), {
+      target: { value: "child" },
+    });
+    await waitFor(() => expect(threadIds()).toEqual(["thr_child"]));
+    expect(sectionHeaders()).toEqual(["App"]);
+
+    fireEvent.change(screen.getByLabelText("Filter threads"), {
+      target: { value: "app" },
+    });
+    await waitFor(() =>
+      expect(threadIds()).toEqual(["thr_pinned", "thr_parent", "thr_child"]),
+    );
+    expect(sectionHeaders()).toEqual(["Pinned", "App"]);
+
+    fireEvent.click(screen.getByLabelText("Clear thread filter"));
+    await waitFor(() => expect(threadIds()).toContain("thr_personal"));
+    expect(screen.queryByText("Child thread")).toBeNull();
+    expect(screen.getByText("Later thread")).toBeTruthy();
+  });
+
+  it("collapses into a button on compact viewports", async () => {
+    setPreferencesMirrorStorageForTest(null);
+    renderList(
+      { organizationMode: "project" },
+      {},
+      { isCompactViewport: true },
+    );
+    await screen.findByText("Parent thread");
+    expect(screen.queryByLabelText("Filter threads")).toHaveProperty(
+      "tagName",
+      "BUTTON",
+    );
+
+    fireEvent.click(screen.getByLabelText("Filter threads"));
+    const input = screen.getByLabelText("Filter threads");
+    expect(input).toHaveProperty("tagName", "INPUT");
+    fireEvent.change(input, { target: { value: "personal" } });
+    await waitFor(() => expect(threadIds()).toEqual(["thr_personal"]));
+    expect(sectionHeaders()).toEqual(["Threads"]);
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    await waitFor(() => expect(threadIds()).toContain("thr_parent"));
+    expect(screen.getByLabelText("Filter threads")).toHaveProperty(
+      "tagName",
+      "INPUT",
+    );
+    fireEvent.keyDown(screen.getByLabelText("Filter threads"), {
+      key: "Escape",
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText("Filter threads")).toHaveProperty(
+        "tagName",
+        "BUTTON",
+      ),
+    );
   });
 });

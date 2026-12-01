@@ -36,6 +36,12 @@ unread. Their headers retain activity indicators. Opening a thread reveals
 its containing groups in that window only; neither opening a thread nor
 background activity changes collapse preferences.
 
+The filter box above the list (a search button on compact viewports) narrows
+every group to threads whose title, project, section, machine, or branch name
+contains the text; a group whose own name matches shows all of its threads.
+While it has text, collapsed groups and hidden groups open up, empty
+projects are left out, and the query is not saved. Escape clears it.
+
 `environmentGrouping` decides whether sibling threads sharing one worktree
 collapse into a single row: `"auto"` (default) groups them in every
 organization except chronological, `false` never groups, and `true` always
