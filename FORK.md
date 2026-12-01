@@ -19,7 +19,7 @@ git checkout attid/main
 pnpm install --frozen-lockfile
 pnpm exec turbo run desktop:build:linux --filter=@bb/desktop
 cp apps/desktop/release/bb-<version>-x86_64.AppImage ~/bin/bb-attid-<version>-x86_64.AppImage
-cp apps/desktop/assets/icon.png ~/.local/share/icons/hicolor/1024x1024/apps/bb.png
+for s in 512 256 128 64 48 32; do convert apps/desktop/assets/icon.png -resize ${s}x${s} ~/.local/share/icons/hicolor/${s}x${s}/apps/bb.png; done
 ```
 
 The menu entry `~/.local/share/applications/bb.desktop` runs `~/bin/bb-desktop`, a
