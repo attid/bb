@@ -44,6 +44,21 @@ const pickMapSchema = z
     (value) => Object.keys(value).length <= UI_PREFERENCE_MAP_MAX_ENTRIES,
     `At most ${UI_PREFERENCE_MAP_MAX_ENTRIES} entries`,
   );
+export const RECENT_MODELS_LIMIT = 5;
+const recentModelsSchema = z
+  .record(
+    uiPreferenceStringSchema,
+    z
+      .array(uiPreferenceStringSchema)
+      .max(UI_PREFERENCE_LIST_MAX_LENGTH)
+      .transform((models) =>
+        [...new Set(models)].slice(0, RECENT_MODELS_LIMIT),
+      ),
+  )
+  .refine(
+    (value) => Object.keys(value).length <= UI_PREFERENCE_MAP_MAX_ENTRIES,
+    `At most ${UI_PREFERENCE_MAP_MAX_ENTRIES} entries`,
+  );
 const EXCLUSIVE_PICK_RULE =
   "A pick is <pluginId>/<registrationId>; a pick whose plugin is disabled or uninstalled behaves as __automatic__ and comes back when the plugin does.";
 const sidebarHiddenGroupsSchema = z
@@ -79,6 +94,7 @@ export const UI_PREFERENCE_KEYS = [
   "infoPanel.collapsedSections",
   "threadContextCard.pinned",
   "threadContextCard.collapsedSections",
+  "modelPicker.recentModels",
 ] as const;
 export type UiPreferenceKey = (typeof UI_PREFERENCE_KEYS)[number];
 const uiPreferenceKeySchema = z.enum(UI_PREFERENCE_KEYS);
@@ -244,6 +260,11 @@ export const uiPreferenceDefinitions = {
     ]),
     [],
     "Thread Info panel sections that are collapsed, as <pluginId>/<sectionId>: bb--core/childThreads, bb--core/forks and bb--core/threadStorage for bb's own, bb--git/commits and bb--git/uncommitted-changes for the Git plugin's. Legacy bare ids (childThreads, forks, threadStorage, commits, uncommittedChanges) resolve to those keys.",
+  ),
+  "modelPicker.recentModels": defineUiPreference(
+    recentModelsSchema,
+    {},
+    `Models picked last in the model picker per provider, most recent first, as JSON such as {"pi":["kimi-coding/k3"]}. When a provider lists more than a few models, the picker lists them under Recent before the rest; each provider keeps at most ${RECENT_MODELS_LIMIT}.`,
   ),
 } as const satisfies Record<UiPreferenceKey, UiPreferenceDefinition>;
 

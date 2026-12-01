@@ -324,6 +324,10 @@ the sidebar update button includes provider CLI updates
 (`sidebar.updates.skipped`). The button stays hidden until an update outside
 that list arrives; `bb settings ui reset sidebar.updates.skipped` shows it
 again.
+The same registry remembers the models picked last in the model
+picker per provider (`modelPicker.recentModels`, at most 5 each): when a
+provider lists more than a few models, the picker shows them under Recent
+before the rest. `bb settings ui reset modelPicker.recentModels` clears them.
 
 bb settings ui list [--json]
 bb settings ui get <key> [--json]
