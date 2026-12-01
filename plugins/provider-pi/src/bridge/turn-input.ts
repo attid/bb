@@ -24,6 +24,9 @@ export function extractPiPromptInput(
   const chunks: string[] = [];
   const images: ImageContent[] = [];
   const skills: SelectedPiSkill[] = [];
+  const hasText = input.some(
+    (item) => item.type === "text" && item.text.trim().length > 0,
+  );
   for (const item of input) {
     if (item.type === "text") {
       const chunkIndex = chunks.push(item.text) - 1;
@@ -43,6 +46,7 @@ export function extractPiPromptInput(
           data,
           mimeType: mimeTypeFromExtension(item.path),
         });
+        if (hasText) chunks.push(`[image ${images.length}]`);
       } catch {
         chunks.push(`[Attached image: ${item.path}]`);
       }

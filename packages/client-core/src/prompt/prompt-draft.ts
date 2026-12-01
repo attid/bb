@@ -311,11 +311,21 @@ export function promptDraftToInput(draft: PromptDraftState): PromptInput[] {
       }),
       text.length,
     );
-    input.push({ type: "text", text, mentions });
+    const inlineImages = splitTextAtImageMentions(text, mentions, draft);
+    if (inlineImages === null) {
+      input.push({ type: "text", text, mentions });
+    } else {
+      input.push(...inlineImages);
+    }
   }
+
+  const emittedImagePaths = new Set(
+    input.flatMap((item) => (item.type === "localImage" ? [item.path] : [])),
+  );
 
   for (const attachment of draft.attachments) {
     if (attachment.type === "localImage") {
+      if (emittedImagePaths.has(attachment.path)) continue;
       input.push({
         type: "localImage",
         path: attachment.path,
@@ -335,6 +345,59 @@ export function promptDraftToInput(draft: PromptDraftState): PromptInput[] {
   }
 
   return input;
+}
+
+function splitTextAtImageMentions(
+  text: string,
+  mentions: readonly PromptTextMention[],
+  draft: PromptDraftState,
+): PromptInput[] | null {
+  const imageOwners = new Map<string, PromptInput>();
+  for (const attachment of draft.attachments) {
+    if (attachment.type !== "localImage") continue;
+    imageOwners.set(attachment.path, {
+      type: "localImage",
+      path: attachment.path,
+      ...attachmentOwner(attachment),
+    });
+  }
+  const imageMentions = mentions.filter(
+    (mention) =>
+      mention.resource.kind === "attachment" &&
+      imageOwners.has(mention.resource.path),
+  );
+  if (imageMentions.length === 0) return null;
+
+  const segments: PromptInput[] = [];
+  const emitted = new Set<string>();
+  let cursor = 0;
+  const pushText = (from: number, to: number) => {
+    const segmentMentions = mentions.flatMap((mention) => {
+      if (mention.start < from || mention.end > to) return [];
+      return [
+        { ...mention, start: mention.start - from, end: mention.end - from },
+      ];
+    });
+    const segmentText = text.slice(from, to);
+    if (segmentText.trim().length > 0 || segmentMentions.length > 0) {
+      segments.push({
+        type: "text",
+        text: segmentText,
+        mentions: segmentMentions,
+      });
+    }
+  };
+  for (const mention of imageMentions) {
+    pushText(cursor, mention.end);
+    const path = mention.resource.path;
+    if (!emitted.has(path)) {
+      emitted.add(path);
+      segments.push(imageOwners.get(path)!);
+    }
+    cursor = mention.end;
+  }
+  pushText(cursor, text.length);
+  return segments;
 }
 
 export function promptInputToDraft(

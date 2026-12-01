@@ -205,6 +205,96 @@ describe("prompt draft helpers", () => {
     });
   });
 
+  it("places an image where its attachment mention sits in the text", () => {
+    const shot = {
+      kind: "attachment" as const,
+      path: "/tmp/shot.png",
+      label: "shot.png",
+    };
+    const diagram = {
+      kind: "attachment" as const,
+      path: "/tmp/diagram.png",
+      label: "diagram.png",
+    };
+    const notes = {
+      kind: "attachment" as const,
+      path: "/tmp/notes.md",
+      label: "notes.md",
+    };
+    const input = promptDraftToInput({
+      text: "Look at @shot.png here, then @diagram.png. See @notes.md",
+      mentions: [
+        { start: 8, end: 17, resource: shot },
+        { start: 29, end: 41, resource: diagram },
+        { start: 43, end: 52, resource: notes },
+      ],
+      attachments: [
+        { type: "localImage", path: "/tmp/shot.png", name: "shot.png" },
+        { type: "localImage", path: "/tmp/diagram.png", name: "diagram.png" },
+        { type: "localFile", path: "/tmp/notes.md", name: "notes.md" },
+      ],
+    });
+
+    expect(input).toEqual([
+      {
+        type: "text",
+        text: "Look at @shot.png",
+        mentions: [{ start: 8, end: 17, resource: shot }],
+      },
+      { type: "localImage", path: "/tmp/shot.png" },
+      {
+        type: "text",
+        text: " here, then @diagram.png",
+        mentions: [{ start: 12, end: 24, resource: diagram }],
+      },
+      { type: "localImage", path: "/tmp/diagram.png" },
+      {
+        type: "text",
+        text: ". See @notes.md",
+        mentions: [{ start: 2, end: 11, resource: notes }],
+      },
+      {
+        type: "localFile",
+        path: "/tmp/notes.md",
+        name: "notes.md",
+      },
+    ]);
+  });
+
+  it("appends images without a mention after the text and emits each image once", () => {
+    const shot = {
+      kind: "attachment" as const,
+      path: "/tmp/shot.png",
+      label: "shot.png",
+    };
+    const input = promptDraftToInput({
+      text: "Same @shot.png twice @shot.png",
+      mentions: [
+        { start: 5, end: 14, resource: shot },
+        { start: 21, end: 30, resource: shot },
+      ],
+      attachments: [
+        { type: "localImage", path: "/tmp/shot.png", name: "shot.png" },
+        { type: "localImage", path: "/tmp/other.png", name: "other.png" },
+      ],
+    });
+
+    expect(input).toEqual([
+      {
+        type: "text",
+        text: "Same @shot.png",
+        mentions: [{ start: 5, end: 14, resource: shot }],
+      },
+      { type: "localImage", path: "/tmp/shot.png" },
+      {
+        type: "text",
+        text: " twice @shot.png",
+        mentions: [{ start: 7, end: 16, resource: shot }],
+      },
+      { type: "localImage", path: "/tmp/other.png" },
+    ]);
+  });
+
   it("sends no size for an unknown or zero-size placeholder attachment", () => {
     const input = promptDraftToInput({
       text: "",

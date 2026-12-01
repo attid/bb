@@ -4,7 +4,7 @@ bb's composer: the prompt box you type into in every thread, on the New thread s
 
 - Rich text with @-mention pills for files, folders, threads, sections and plugin items.
 - Slash commands and skills, prompt history on the up arrow, and pasted thread links that turn into thread pills.
-- Attachments by button, paste or drop, with image and video previews.
+- Attachments by button, paste or drop, with image and video previews. An attached image also gets an `@name` pill where the caret was, so the prompt keeps the place each image belongs to: the agent receives the images in those positions, and providers that take images separately (Pi) see `[image N]` markers in the text instead.
 - Voice input, the `+` menu, the send menu, and send, queue, steer and stop.
 - Everything other plugins add to the composer: banners, actions, popups, menu entries, highlights and commands.
 

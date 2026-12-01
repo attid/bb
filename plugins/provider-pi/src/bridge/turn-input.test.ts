@@ -163,12 +163,46 @@ it("preserves text chunks, local files, and local images", () => {
     ]);
 
     expect(extracted).toEqual({
-      text: `/skill:inspect Before\n[Attached file: ${filePath}]\n after`,
+      text: `/skill:inspect Before\n[Attached file: ${filePath}]\n after\n[image 1]`,
       images: [
         {
           data: Buffer.from("fake png data").toString("base64"),
           mimeType: "image/png",
           type: "image",
+        },
+      ],
+    });
+  } finally {
+    rmSync(workspaceDir, { recursive: true, force: true });
+  }
+});
+
+it("marks where each image sits relative to the text", () => {
+  const workspaceDir = mkdtempSync(join(tmpdir(), "bb-pi-inline-images-"));
+  try {
+    const firstPath = join(workspaceDir, "first.png");
+    const secondPath = join(workspaceDir, "second.jpg");
+    writeFileSync(firstPath, Buffer.from("first"));
+    writeFileSync(secondPath, Buffer.from("second"));
+    const extracted = extractPiPromptInput([
+      { type: "text", text: "Look at @first.png", mentions: [] },
+      { type: "localImage", path: firstPath },
+      { type: "text", text: "then @second.jpg", mentions: [] },
+      { type: "localImage", path: secondPath },
+    ]);
+
+    expect(extracted).toEqual({
+      text: "Look at @first.png\n[image 1]\nthen @second.jpg\n[image 2]",
+      images: [
+        {
+          type: "image",
+          data: Buffer.from("first").toString("base64"),
+          mimeType: "image/png",
+        },
+        {
+          type: "image",
+          data: Buffer.from("second").toString("base64"),
+          mimeType: "image/jpeg",
         },
       ],
     });
